@@ -1,0 +1,233 @@
+// Prisma schema for Profitia database
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TraderStatus {
+  REGISTERED
+  EVALUATING
+  FUNDED
+  SUSPENDED
+}
+
+enum EvaluationStatus {
+  ACTIVE
+  PASSED
+  FAILED
+  ABANDONED
+}
+
+enum AccountTier {
+  STARTER
+  INTERMEDIATE
+  ADVANCED
+  PROFESSIONAL
+}
+
+model Trader {
+  id              String         @id @default(uuid())
+  address         String         @unique
+  status          TraderStatus   @default(REGISTERED)
+  registeredAt    DateTime       @default(now())
+  suspendedAt     DateTime?
+  suspensionReason String?
+
+  evaluations     Evaluation[]
+  fundedAccount   FundedAccount?
+  positions       Position[]
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([address])
+  @@index([status])
+}
+
+model Evaluation {
+  id                String            @id @default(uuid())
+  traderId          String
+  trader            Trader            @relation(fields: [traderId], references: [id])
+
+  evaluationId      BigInt            @unique // On-chain evaluation ID
+  status            EvaluationStatus  @default(ACTIVE)
+  startingBalance   Decimal           @db.Decimal(78, 0)
+  currentPnL        Decimal           @default(0) @db.Decimal(78, 0)
+  maxDrawdown       Decimal           @default(0) @db.Decimal(78, 0)
+
+  tradingDays       Int               @default(0)
+  totalTrades       Int               @default(0)
+
+  startTime         DateTime
+  endTime           DateTime
+  completedAt       DateTime?
+
+  trades            SimulatedTrade[]
+
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([traderId])
+  @@index([status])
+  @@index([evaluationId])
+}
+
+model SimulatedTrade {
+  id            String      @id @default(uuid())
+  evaluationId  String
+  evaluation    Evaluation  @relation(fields: [evaluationId], references: [id])
+
+  marketId      BigInt
+  outcomeId     BigInt
+  amount        Decimal     @db.Decimal(78, 0)
+  entryPrice    Decimal     @db.Decimal(78, 0)
+  exitPrice     Decimal?    @db.Decimal(78, 0)
+
+  isLong        Boolean
+  pnl           Decimal     @default(0) @db.Decimal(78, 0)
+
+  openTime      DateTime
+  closeTime     DateTime?
+
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([evaluationId])
+  @@index([marketId])
+}
+
+model FundedAccount {
+  id                String      @id @default(uuid())
+  traderId          String      @unique
+  trader            Trader      @relation(fields: [traderId], references: [id])
+
+  accountId         BigInt      @unique // On-chain account ID
+  allocatedCapital  Decimal     @db.Decimal(78, 0)
+  currentCapital    Decimal     @db.Decimal(78, 0)
+  tier              AccountTier @default(STARTER)
+
+  totalPnL          Decimal     @default(0) @db.Decimal(78, 0)
+  totalTrades       Int         @default(0)
+
+  active            Boolean     @default(true)
+
+  positions         Position[]
+
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  @@index([traderId])
+  @@index([accountId])
+  @@index([active])
+}
+
+model Position {
+  id              String         @id @default(uuid())
+  traderId        String
+  trader          Trader         @relation(fields: [traderId], references: [id])
+
+  fundedAccountId String?
+  fundedAccount   FundedAccount? @relation(fields: [fundedAccountId], references: [id])
+
+  marketId        BigInt
+  outcomeId       BigInt
+  amount          Decimal        @db.Decimal(78, 0)
+  entryPrice      Decimal        @db.Decimal(78, 0)
+  exitPrice       Decimal?       @db.Decimal(78, 0)
+
+  isLong          Boolean
+  closed          Boolean        @default(false)
+
+  pnl             Decimal        @default(0) @db.Decimal(78, 0)
+
+  openTime        DateTime       @default(now())
+  closeTime       DateTime?
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  @@index([traderId])
+  @@index([fundedAccountId])
+  @@index([marketId])
+  @@index([closed])
+}
+
+model Market {
+  id                String    @id @default(uuid())
+  pandoraMarketId   BigInt    @unique
+
+  question          String
+  category          String?
+  liquidity         Decimal   @db.Decimal(78, 0)
+
+  expiryTime        DateTime
+  resolutionTime    DateTime?
+  resolved          Boolean   @default(false)
+
+  approved          Boolean   @default(false)
+  approvedAt        DateTime?
+
+  active            Boolean   @default(true)
+
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([pandoraMarketId])
+  @@index([approved])
+  @@index([active])
+  @@index([category])
+}
+
+model RiskMetrics {
+  id                  String   @id @default(uuid())
+
+  firmTotalExposure   Decimal  @db.Decimal(78, 0)
+  utilizationPct      Decimal  @db.Decimal(10, 2)
+
+  activeTradersCount  Int
+  activePositions     Int
+
+  timestamp           DateTime @default(now())
+
+  @@index([timestamp])
+}
+
+model Payout {
+  id            String    @id @default(uuid())
+  traderId      String
+
+  amount        Decimal   @db.Decimal(78, 0)
+  status        String    @default("PENDING") // PENDING, SCHEDULED, PROCESSED, FAILED
+
+  scheduledAt   DateTime  @default(now())
+  processedAt   DateTime?
+
+  txHash        String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([traderId])
+  @@index([status])
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+
+  entityType  String   // TRADER, EVALUATION, POSITION, etc.
+  entityId    String
+  action      String   // CREATED, UPDATED, DELETED, etc.
+
+  userId      String?  // Admin/system user
+  changes     Json?
+
+  timestamp   DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([timestamp])
+}

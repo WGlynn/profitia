@@ -1,0 +1,32 @@
+{
+  "name": "profitia",
+  "version": "1.0.0",
+  "description": "On-chain prop firm for prediction markets built on Pandora",
+  "private": true,
+  "workspaces": [
+    "contracts",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w contracts\" \"npm run dev -w backend\" \"npm run dev -w frontend\"",
+    "build": "npm run build -w contracts && npm run build -w backend && npm run build -w frontend",
+    "test": "npm run test -w contracts && npm run test -w backend",
+    "deploy": "npm run deploy -w contracts",
+    "lint": "eslint . --ext .ts,.tsx",
+    "format": "prettier --write \"**/*.{ts,tsx,sol,json,md}\""
+  },
+  "devDependencies": {
+    "@typescript-eslint/eslint-plugin": "^6.21.0",
+    "@typescript-eslint/parser": "^6.21.0",
+    "concurrently": "^8.2.2",
+    "eslint": "^8.56.0",
+    "prettier": "^3.2.4",
+    "prettier-plugin-solidity": "^1.3.1",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}
