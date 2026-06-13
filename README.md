@@ -2,6 +2,8 @@
 
 > On-chain prop firm for prediction markets, built on Pandora
 
+Status: design and reference implementation. Not deployed to any network.
+
 ## Overview
 
 Profitia is a capital allocation and risk management layer that evaluates traders, allocates firm capital, and enforces risk limits when trading existing Pandora markets. It professionalizes participation in prediction markets through standardized evaluation, disciplined risk controls, and transparent payout infrastructure.
