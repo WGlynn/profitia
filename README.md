@@ -106,7 +106,7 @@ profitia/
 
 ```bash
 # Clone repository
-git clone https://github.com/yourusername/profitia.git
+git clone https://github.com/WGlynn/profitia.git
 cd profitia
 
 # Install dependencies
